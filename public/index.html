@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Shop Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+<style>
+/* Layout: counter-top tool. A sticky shop bar with four tabs; billing is a two-pane desk (pick items | bill); stock and bills are ledger tables. */
+:root{
+  --bg:#EEF1EF; --surface:#FFFFFF; --surface-2:#E7ECE9; --fg:#15201C; --muted:#5B6B64; --line:#D5DDD9;
+  --accent:#0F6B5C; --accent-fg:#FFFFFF; --accent-soft:#D9EEE9;
+  --ok:#1B7A43; --ok-soft:#D6EEDD; --warn:#9A4D08; --warn-soft:#FBEBD3; --bad:#B3261E; --bad-soft:#F8DAD7;
+  --font:'IBM Plex Sans','Noto Sans Bengali',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono','Noto Sans Bengali',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --radius:8px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1513; --surface:#17201D; --surface-2:#1F2B27; --fg:#E4EBE8; --muted:#93A39C; --line:#2B3833;
+    --accent:#3FB8A0; --accent-fg:#06201A; --accent-soft:#16342E;
+    --ok:#62C98A; --ok-soft:#143523; --warn:#E8A257; --warn-soft:#3A2A14; --bad:#F0877F; --bad-soft:#3D1F1C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1513; --surface:#17201D; --surface-2:#1F2B27; --fg:#E4EBE8; --muted:#93A39C; --line:#2B3833;
+  --accent:#3FB8A0; --accent-fg:#06201A; --accent-soft:#16342E;
+  --ok:#62C98A; --ok-soft:#143523; --warn:#E8A257; --warn-soft:#3A2A14; --bad:#F0877F; --bad-soft:#3D1F1C;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.app{max-width:1120px;margin:0 auto}
+h1,h2,h3,p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* shop bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:12px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark-img{width:34px;height:34px;border-radius:7px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
+.logorow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.logoprev{width:88px;height:64px;border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;background:var(--surface-2);overflow:hidden;color:var(--muted,#6b7a74);font-size:12px;text-align:center}
+.logoprev img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.mark{width:34px;height:34px;border-radius:7px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font:600 13px var(--mono);flex:none}
+.bn{min-width:0}
+.bn b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bn small{display:block;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto}
+.tabs a{padding:9px 14px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--fg)}
+.tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
+main{padding-top:20px}
+.banner{margin-top:14px;padding:10px 14px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warn);font-size:13px}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font:inherit;font-weight:500;text-decoration:none;line-height:1.2}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(.94)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.big{width:100%;padding:12px 14px;font-size:15px}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:var(--surface)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.icon{width:30px;height:30px;border-radius:6px;border:1px solid transparent;background:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center;padding:0}
+.icon:hover{background:var(--surface-2);color:var(--fg)}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+input::placeholder{color:var(--muted);opacity:.8}
+label.f{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.err{color:var(--bad);font-size:13px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.mute{background:var(--surface-2);color:var(--muted)}
+
+/* panels, tables */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+.panel-h h2{font-size:14px;font-weight:600}
+.pad{padding:14px}
+.stack{display:grid;gap:16px}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:860px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .grow{flex:1 1 220px;min-width:0}
+.toolbar select{width:auto}
+.sp{flex:1}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+.r{text-align:right}
+td.r,th.r{white-space:nowrap}
+tr[data-act]{cursor:pointer}
+tr[data-act]:hover td{background:var(--surface-2)}
+.sub{color:var(--muted);font-size:12px}
+.linklike{background:none;border:0;padding:0;font:inherit;font-family:var(--mono);color:var(--accent);cursor:pointer;font-weight:500}
+.linklike:hover{text-decoration:underline}
+.empty{padding:32px 16px;text-align:center;color:var(--muted);display:grid;gap:10px;justify-items:center}
+.empty b{color:var(--fg);font-size:15px}
+.empty .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+/* overview */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+.stat{background:var(--surface);padding:14px 16px;min-width:0}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.stat .v{font:500 22px var(--mono);margin-top:4px;overflow-wrap:anywhere}
+.stat .n{font-size:12px;color:var(--muted)}
+.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit;text-align:left}
+.li:last-child{border-bottom:0}
+button.li{cursor:pointer}
+button.li:hover{background:var(--surface-2)}
+.li > div{min-width:0}
+
+/* billing desk */
+.plist{max-height:560px;overflow:auto}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.prow:hover{background:var(--surface-2)}
+.prow[disabled]{opacity:.5;cursor:not-allowed}
+.prow .pn{min-width:0}
+.prow .pn b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.plus{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:600}
+.line{display:grid;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);
+  grid-template-columns:minmax(0,1fr) 72px 88px 88px 32px;grid-template-areas:"ln qty price amt rm"}
+.line.head{padding-block:8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.line.head span:nth-child(n+2){text-align:right}
+.ln{grid-area:ln;min-width:0}
+.ln b{font-weight:500;display:block;overflow-wrap:anywhere}
+.l-qty{grid-area:qty}.l-price{grid-area:price}.la{grid-area:amt;text-align:right;overflow-wrap:anywhere}.line .icon{grid-area:rm}
+.line input{padding:6px 8px;text-align:right;font-family:var(--mono)}
+.line.over .l-qty{border-color:var(--bad)}
+.stk{color:var(--muted);font-size:12px}
+.line.over .stk{color:var(--bad)}
+.tot{display:grid;gap:8px}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.trow .mini{width:110px;text-align:right;font-family:var(--mono)}
+.paidwrap{display:flex;gap:6px;align-items:center}
+.trow.grand{font-size:18px;font-weight:600;padding-block:6px;border-block:1px solid var(--line)}
+.trow label{color:var(--fg)}
+@media (max-width:560px){
+  .line{grid-template-columns:minmax(0,1fr) 84px 84px;grid-template-areas:"ln ln rm" "qty price amt"}
+  .line.head{display:none}
+  input,select,textarea{font-size:16px}
+}
+
+/* modal */
+.scrim{position:fixed;inset:0;z-index:50;background:rgba(8,14,12,.6);display:flex;align-items:flex-start;justify-content:center;overflow:auto;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:10px;width:100%;max-width:520px;margin:auto}
+.modal.wide{max-width:780px}
+.modal-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 12px 18px;border-bottom:1px solid var(--line)}
+.modal-h h2{font-size:16px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.modal-b{padding:16px 18px;display:grid;gap:14px}
+.modal-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.paper-wrap{overflow-x:auto;background:var(--surface-2);padding:12px;border-radius:var(--radius)}
+.payrow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.payrow label{flex:1 1 160px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13px;max-width:calc(100vw - 32px)}
+.no-dl [data-needs-dl]{display:none}
+[hidden]{display:none!important}
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 0}
+.authbox{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:grid;gap:14px}
+.authbox h1{font-size:18px;font-weight:600}
+.authbox .mark{margin-bottom:2px}
+@media (max-width:560px){#who{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+</head>
+<body>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="bar">
+      <div class="brand">
+        <span class="mark" id="mark">SL</span><img class="mark-img" id="markImg" alt="" hidden>
+        <div class="bn"><b id="shopName">My Shop</b><small id="shopSub">Stock and billing</small></div>
+      </div>
+      <div style="display:flex;gap:8px;flex:none;align-items:center"><span class="sub" id="who"></span><button class="btn sm" type="button" data-act="settings" id="btn-settings" hidden>Shop details</button><button class="btn sm" type="button" data-act="account">Account</button></div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview" data-tab="overview">Overview</a>
+      <a href="#new-bill" data-tab="new-bill">New bill</a>
+      <a href="#bills" data-tab="bills">Bills</a>
+      <a href="#stock" data-tab="stock">Stock</a>
+    </nav>
+  </header>
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <main>
+    <section id="v-overview" hidden><div id="overview-body"></div></section>
+
+    <section id="v-new-bill" hidden>
+      <div class="cols">
+        <div class="panel">
+          <div class="panel-h"><h2>Pick items</h2><span class="sub" id="pick-count"></span></div>
+          <div class="pad"><input id="pick-q" type="search" placeholder="Search products" aria-label="Search products" autocomplete="off"></div>
+          <div id="pick-list" class="plist"></div>
+        </div>
+        <form id="billform" class="panel" novalidate>
+          <div class="panel-h"><h2>Bill</h2><button type="button" class="btn sm" data-act="clear-cart">Clear</button></div>
+          <div class="pad grid2">
+            <label class="f">Customer<input id="b-cust" list="cust-list" placeholder="Walk-in customer" autocomplete="off"><datalist id="cust-list"></datalist></label>
+            <label class="f">Phone<input id="b-phone" type="tel" inputmode="tel" autocomplete="off"></label>
+          </div>
+          <div id="cart-lines" style="border-top:1px solid var(--line)"></div>
+          <div class="pad tot">
+            <div class="trow"><span>Subtotal</span><b class="mono" id="t-sub">0</b></div>
+            <div class="trow"><label for="b-disc">Discount (<span class="cur">৳</span>)</label><input id="b-disc" class="mini" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+            <div class="trow grand"><span>Total</span><b class="mono" id="t-total">0</b></div>
+            <div class="trow"><label for="b-paid">Paid now (<span class="cur">৳</span>)</label><span class="paidwrap"><input id="b-paid" class="mini" type="number" inputmode="decimal" min="0" step="any" placeholder="0"><button type="button" class="btn sm" data-act="paid-full">Full</button></span></div>
+            <div class="trow"><span>Balance due</span><b class="mono" id="t-due">0</b></div>
+            <label class="f">Note (optional)<input id="b-note" autocomplete="off"></label>
+            <p class="err" id="bill-err" role="alert" hidden></p>
+            <button class="btn primary big" id="save-bill" type="submit" disabled>Save bill and update stock</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="v-bills" hidden>
+      <div class="toolbar">
+        <input class="grow" id="bills-q" type="search" placeholder="Search by customer or bill number" aria-label="Search bills" autocomplete="off">
+        <select id="bills-f" aria-label="Filter bills">
+          <option value="all">All bills</option><option value="due">Money due</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option>
+        </select>
+        <button class="btn" type="button" id="btn-older" data-act="older">Show older bills</button><button class="btn" type="button" data-act="export-bills" data-needs-dl>Export CSV</button>
+      </div>
+      <div class="panel"><div id="bills-table"></div></div>
+    </section>
+
+    <section id="v-stock" hidden>
+      <div class="toolbar">
+        <input class="grow" id="stock-q" type="search" placeholder="Search products" aria-label="Search products" autocomplete="off">
+        <select id="stock-f" aria-label="Filter stock">
+          <option value="all">All products</option><option value="low">Low stock</option><option value="out">Out of stock</option>
+        </select>
+        <button class="btn" type="button" id="btn-clear-sample" data-act="clear-sample" hidden>Remove sample products</button>
+        <button class="btn" type="button" data-act="export-stock" data-needs-dl>Export CSV</button>
+        <button class="btn primary" type="button" data-act="add-product" id="btn-add-product">Add product</button>
+      </div>
+      <p class="sub" id="stock-sum" style="margin-bottom:10px"></p>
+      <div class="panel"><div id="stock-table"></div></div>
+    </section>
+  </main>
+</div>
+<div id="auth" class="auth" hidden>
+  <form id="loginform" class="authbox" novalidate>
+    <div class="mark" aria-hidden="true">SL</div>
+    <h1>Shop Ledger</h1><p class="sub">Sign in to see stock and bills.</p>
+    <label class="f">Username<input id="l-user" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="f">Password<input id="l-pass" type="password" autocomplete="current-password"></label>
+    <p class="err" id="login-err" role="alert" hidden></p>
+    <button class="btn primary big" type="submit">Sign in</button>
+  </form>
+  <form id="setupform" class="authbox" hidden novalidate>
+    <div class="mark" aria-hidden="true">SL</div>
+    <h1>Create the owner account</h1><p class="sub">This is the first time the shop is opened. The owner can add staff later.</p>
+    <label class="f">Your name<input id="su-name" autocomplete="name"></label>
+    <label class="f">Username<input id="su-user" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="f">Password (at least 8 characters)<input id="su-pass" type="password" autocomplete="new-password"></label>
+    <label class="f" id="su-code-wrap" hidden>Setup code<input id="su-code" autocomplete="off"></label>
+    <p class="err" id="setup-err" role="alert" hidden></p>
+    <button class="btn primary big" type="submit">Create owner account</button>
+  </form>
+</div>
+<div id="modal-root"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const r3=x=>Math.round((x+Number.EPSILON)*1000)/1000;
+const money=n=>(r2(n)).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dayKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()};
+const monKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)};
+const fmtDate=iso=>new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+const fmtDay=iso=>new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+
+const DEFAULT_CFG={shopName:'My Shop',address:'',phone:'',currency:'৳',prefix:'INV-'};
+const SAMPLE=[
+ ['Miniket rice','RICE-01','kg',72,78,140,25],
+ ['Soybean oil, 1 L bottle','OIL-01','bottle',168,185,36,10],
+ ['Sugar','SUG-01','kg',118,130,60,15],
+ ['Red lentils (masoor dal)','DAL-01','kg',108,125,48,10],
+ ['Turmeric powder, 200 g','SPC-01','pack',68,85,6,8],
+ ['Laundry soap bar','SOP-01','pcs',32,40,90,20],
+ ['Tea leaves, 400 g','TEA-01','pack',190,220,0,5],
+ ['Eggs','EGG-01','dozen',132,150,22,6]
+];
+
+const S={products:[],invoices:[],cfg:{...DEFAULT_CFG},ready:{products:false,invoices:false,cfg:false},
+  mode:'loading',slow:false,error:false,cart:[],paidTouched:false,saving:false,me:null,rev:-1,olderLoaded:false};
+let lastFocus=null;
+
+const loaded=()=>S.mode==='local'||(S.ready.products&&S.ready.invoices&&S.ready.cfg);
+const cur=()=>esc(S.cfg.currency||'');
+const fmt=n=>cur()+money(n);
+const fmtT=n=>(S.cfg.currency||'')+money(n);
+const invNo=i=>(S.cfg.prefix||'')+String(i.no).padStart(4,'0');
+const lowOf=p=>(p.low==null?5:p.low);
+const dueOf=i=>r2(i.total-i.paid);
+function status(i){
+  if(i.cancelled) return ['mute','Cancelled'];
+  if(dueOf(i)<=0.005) return ['ok','Paid'];
+  if(i.paid>0) return ['warn','Part paid'];
+  return ['bad','Unpaid'];
+}
+const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
+
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3600)}
+function wfail(e){console.error(e);toast((e&&e.message)||'Could not save. Please try again.')}
+
+/* ---------- server API ---------- */
+async function api(method,path,body){
+  const opt={method,credentials:'same-origin',headers:{'X-Requested-With':'shop'}};
+  if(body!==undefined){opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
+  let r;
+  try{r=await fetch('/api/'+path,opt)}catch(e){throw {status:0,message:'You seem to be offline. Check your connection and try again.'}}
+  let data=null;try{data=await r.json()}catch(e){}
+  if(r.status===401&&S.me){signedOut()}
+  if(!r.ok)throw {status:r.status,message:(data&&data.error)||'Something went wrong. Please try again.',data};
+  return data;
+}
+const isOwner=()=>!!(S.me&&S.me.role==='owner');
+function applyAll(d){
+  S.me=d.me||S.me;
+  S.products=Object.entries(d.products||{}).map(([id,o])=>({...o,id}));
+  S.invoices=Object.entries(d.invoices||{}).map(([id,o])=>({...o,id}));
+  S.cfg={...DEFAULT_CFG,...((d.config||{}).main||{})};
+}
+let refreshChain=Promise.resolve();
+function refresh(force){return refreshChain=refreshChain.then(()=>doRefresh(force),()=>doRefresh(force))}
+async function doRefresh(force){
+  if(!S.me)return;
+  try{
+    const d=await api('GET','all?rev='+(force?-1:S.rev)+'&older='+(S.olderLoaded?1:0));
+    S.error=false;
+    if(d.unchanged){renderBanner();return}
+    S.rev=d.rev;applyAll(d);S.ready={products:true,invoices:true,cfg:true};onData();
+  }catch(e){if(e.status===401)return;S.error=true;renderBanner()}
+}
+async function saveCfgApi(part){await api('PUT','config',{...S.cfg,...part});await refresh(true)}
+setInterval(()=>{if(!document.hidden&&S.me)refresh(false)},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.me)refresh(false)});
+
+/* ---------- sign in ---------- */
+function resetState(){
+  S.me=null;S.rev=-1;S.olderLoaded=false;S.products=[];S.invoices=[];S.cart=[];S.cfg={...DEFAULT_CFG};
+  S.ready={products:false,invoices:false,cfg:false};
+}
+function showAuth(setup,needsCode){
+  $('#app').hidden=true;$('#auth').hidden=false;
+  $('#loginform').hidden=!!setup;$('#setupform').hidden=!setup;
+  $('#su-code-wrap').hidden=!needsCode;
+  (setup?$('#su-name'):$('#l-user')).focus();
+}
+function signedOut(){resetState();closeModal();onData();showAuth(false)}
+function applyRole(){
+  if(!S.me)return;
+  $('#who').textContent=S.me.name+' · '+(S.me.role==='owner'?'Owner':'Staff');
+  $('#btn-settings').hidden=!isOwner();
+  $('#btn-add-product').hidden=!isOwner();
+}
+async function enter(me){
+  S.me=me;S.rev=-1;S.olderLoaded=false;
+  $('#auth').hidden=true;$('#app').hidden=false;
+  applyRole();route();
+  await refresh(true);
+}
+async function boot(){
+  try{const d=await api('GET','me');await enter(d.me)}
+  catch(e){
+    if(e.status===401)showAuth(e.data&&e.data.setup,e.data&&e.data.needsCode);
+    else{showAuth(false);const m=$('#login-err');m.textContent=e.message;m.hidden=false}
+  }
+}
+async function doLogin(){
+  const err=$('#login-err');err.hidden=true;
+  try{const d=await api('POST','login',{username:$('#l-user').value.trim(),password:$('#l-pass').value});$('#l-pass').value='';await enter(d.me)}
+  catch(e){err.textContent=e.message;err.hidden=false}
+}
+async function doSetup(){
+  const err=$('#setup-err');err.hidden=true;
+  try{
+    const d=await api('POST','setup',{name:$('#su-name').value.trim(),username:$('#su-user').value.trim(),password:$('#su-pass').value,code:$('#su-code').value.trim()});
+    $('#su-pass').value='';await enter(d.me);
+  }catch(e){err.textContent=e.message;err.hidden=false}
+}
+async function logout(){try{await api('POST','logout')}catch(e){}signedOut()}
+
+/* ---------- account and people ---------- */
+function accountModal(){
+  const m=S.me;if(!m)return;
+  openModal(`${mhead('Account')}
+    <div class="modal-b">
+      <div><b>${esc(m.name)}</b> <span class="sub mono">@${esc(m.username)}</span> ${pill(m.role==='owner'?'ok':'mute',m.role==='owner'?'Owner':'Staff')}</div>
+      <form id="pwform" style="display:grid;gap:10px" novalidate>
+        <b>Change password</b>
+        <label class="f">Current password<input id="pw-old" type="password" autocomplete="current-password"></label>
+        <div class="grid2"><label class="f">New password<input id="pw-new" type="password" autocomplete="new-password"></label>
+          <label class="f">Repeat new password<input id="pw-new2" type="password" autocomplete="new-password"></label></div>
+        <p class="err" id="pw-err" role="alert" hidden></p>
+        <div><button class="btn primary" type="submit">Change password</button></div>
+      </form>
+      ${isOwner()?`<div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px">
+        <b>People who can sign in</b><div id="users-list" class="sub">Loading…</div>
+        <form id="userform" style="display:grid;gap:10px" novalidate><b>Add a person</b>
+          <div class="grid2"><label class="f">Name<input id="u-name" autocomplete="off"></label>
+            <label class="f">Username<input id="u-user" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <label class="f">Password (8+ characters)<input id="u-pass" autocomplete="off"></label>
+            <label class="f">Role<select id="u-role"><option value="staff">Staff: bills and stock</option><option value="owner">Owner: everything</option></select></label></div>
+          <p class="err" id="u-err" role="alert" hidden></p><div><button class="btn" type="submit">Add person</button></div></form>
+        <div style="border-top:1px solid var(--line);padding-top:14px;display:grid;gap:6px"><b>Backup</b>
+          <p class="sub">Download everything (products, all bills, shop details) as one file. Passwords are not included.</p>
+          <div><button type="button" class="btn" data-act="backup">Download backup</button></div></div></div>`:''}
+    </div>
+    <div class="modal-f"><button type="button" class="btn danger" data-act="logout">Sign out</button><span class="sp"></span><button type="button" class="btn" data-act="close">Close</button></div>`);
+  if(isOwner())loadUsers();
+}
+async function loadUsers(){
+  const box=$('#users-list');if(!box)return;
+  try{
+    const {users}=await api('GET','users');
+    box.innerHTML=users.map(u=>{
+      const self=u.username===S.me.username;
+      return `<div style="display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+          <div><b style="font-weight:500;color:var(--fg)">${esc(u.name)}</b> <span class="mono">@${esc(u.username)}</span>
+            <div>${u.role==='owner'?'Owner':'Staff'} · ${u.disabled?'Disabled':'Active'}${self?' · you':''}</div></div>
+          <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="user-pw" data-user="${esc(u.username)}">New password</button>
+            ${self?'':`<button type="button" class="btn sm" data-act="user-toggle" data-user="${esc(u.username)}" data-disabled="${u.disabled?'1':''}">${u.disabled?'Enable':'Disable'}</button>`}</span></div>
+        <form class="payrow" id="pwreset-${esc(u.username)}" data-form="pwreset" data-user="${esc(u.username)}" hidden novalidate>
+          <label class="f">New password for ${esc(u.name)}<input type="text" autocomplete="off"></label><button class="btn primary" type="submit">Save</button></form></div>`;
+    }).join('');
+  }catch(e){box.textContent=e.message}
+}
+async function doChangePw(){
+  const err=$('#pw-err');err.hidden=true;
+  const a=$('#pw-new').value;
+  if(a!==$('#pw-new2').value){err.textContent='The two new passwords differ.';err.hidden=false;return}
+  try{await api('POST','password',{oldPassword:$('#pw-old').value,newPassword:a});closeModal();toast('Password changed. Other devices were signed out.')}
+  catch(e){err.textContent=e.message;err.hidden=false}
+}
+async function doAddUser(){
+  const err=$('#u-err');err.hidden=true;
+  try{
+    await api('POST','users',{name:$('#u-name').value.trim(),username:$('#u-user').value.trim(),password:$('#u-pass').value,role:$('#u-role').value});
+    ['#u-name','#u-user','#u-pass'].forEach(s=>{$(s).value=''});await loadUsers();toast('Person added.');
+  }catch(e){err.textContent=e.message;err.hidden=false}
+}
+async function doResetPw(f){
+  try{await api('PATCH','users/'+encodeURIComponent(f.dataset.user),{password:$('input',f).value});toast('Password changed. They were signed out.');await loadUsers()}
+  catch(e){toast(e.message)}
+}
+async function toggleUser(name,disabled){
+  try{await api('PATCH','users/'+encodeURIComponent(name),{disabled:!disabled});await loadUsers()}catch(e){toast(e.message)}
+}
+
+/* ---------- rendering ---------- */
+function onData(){
+  applyCfg();applyRole();renderBanner();renderOverview();renderPicker();renderBills();renderStock();updateCustomers();updateCartTotals();$('#btn-older').hidden=S.olderLoaded;
+}
+function applyCfg(){
+  $('#shopName').textContent=S.cfg.shopName||'My Shop';
+  const words=(S.cfg.shopName||'My Shop').trim().split(/\s+/);
+  $('#mark').textContent=(words[0][0]+(words[1]?words[1][0]:'')).toUpperCase();
+  const lg=S.cfg.logo||'';$('#markImg').hidden=!lg;$('#mark').hidden=!!lg;if(lg&&$('#markImg').getAttribute('src')!==lg)$('#markImg').src=lg;
+  $$('.cur').forEach(n=>{n.textContent=S.cfg.currency||''});
+}
+function renderBanner(){
+  const b=$('#banner');let msg='';
+  if(S.error)msg='Saved data could not be read right now. Check your connection and reload this page.';
+  else if(S.mode==='local')msg='You are not signed in, so your data is kept in this browser only. Clearing browser data would erase it. Open this page while signed in to Claude to keep it safely.';
+  else if(!loaded()&&S.slow)msg='Still connecting to your saved data. It may be out of date until this finishes.';
+  b.hidden=!msg;b.textContent=msg;
+}
+const emptyHtml=(title,body,btns)=>`<div class="empty"><b>${esc(title)}</b>${body?`<span>${esc(body)}</span>`:''}${btns?`<div class="row">${btns}</div>`:''}</div>`;
+const setupButtons=()=>!isOwner()?'':`<button class="btn primary" type="button" data-act="add-product">Add your first product</button><button class="btn" type="button" data-act="load-sample">Load sample products</button>`;
+
+function renderOverview(){
+  const el=$('#overview-body');
+  if(!loaded()){el.innerHTML=emptyHtml('Loading your shop…');return}
+  if(!S.products.length&&!S.invoices.length){
+    el.innerHTML=`<div class="panel">${emptyHtml('Set up your stock','Add the products you sell with their prices and quantities. Bills you make will reduce the stock automatically.',setupButtons())}</div>`;
+    return;
+  }
+  const live=S.invoices.filter(i=>!i.cancelled);
+  const now=Date.now(),tk=dayKey(now),mk=monKey(now);
+  const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+  const today=live.filter(i=>dayKey(i.date)===tk),month=live.filter(i=>monKey(i.date)===mk);
+  const dues=live.filter(i=>dueOf(i)>0.005);
+  const stockVal=sum(S.products.filter(p=>p.stock>0),p=>p.stock*(p.cost||0));
+  const low=S.products.filter(p=>p.stock<=lowOf(p)).sort((a,b)=>a.stock-b.stock);
+  const recent=S.invoices.slice().sort((a,b)=>b.no-a.no).slice(0,6);
+  const stat=(k,v,n)=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`;
+  const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+  el.innerHTML=`
+    <div class="stats">
+      ${stat("Today's sales",fmt(sum(today,i=>i.total)),plural(today.length,'bill'))}
+      ${stat('This month',fmt(sum(month,i=>i.total)),plural(month.length,'bill'))}
+      ${stat('Money to collect',fmt(sum(dues,dueOf)),dues.length?plural(dues.length,'bill')+' unpaid':'All bills settled')}
+      ${isOwner()?stat('Stock value at cost',fmt(stockVal),plural(S.products.length,'product')):stat('Products',String(S.products.length),'in your stock list')}
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <div class="panel-h"><h2>Needs restocking</h2><span class="sub">${low.length?plural(low.length,'item'):''}</span></div>
+        ${low.length?low.map(p=>`<div class="li"><div><b style="font-weight:500">${esc(p.name)}</b><div class="sub mono">${money(p.stock)} ${esc(p.unit||'')} left</div></div><span style="display:flex;gap:8px;align-items:center">${p.stock<=0?pill('bad','Out'):pill('warn','Low')}<button type="button" class="btn sm" data-act="receive" data-id="${esc(p.id)}">Receive</button></span></div>`).join(''):emptyHtml('Nothing is running low')}
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h2>Latest bills</h2><a class="btn sm primary" href="#new-bill">New bill</a></div>
+        ${recent.length?recent.map(i=>{const [k,t]=status(i);return `<button type="button" class="li" data-act="open-bill" data-id="${esc(i.id)}"><div><b class="mono" style="font-weight:500">${esc(invNo(i))}</b> <span class="sub">${esc(i.customer||'')}</span><div class="sub">${fmtDate(i.date)}</div></div><span style="text-align:right"><div class="mono">${fmt(i.total)}</div>${pill(k,t)}</span></button>`}).join(''):emptyHtml('No bills yet','Make your first bill from the New bill tab.')}
+      </div>
+    </div>`;
+}
+
+/* new bill: picker */
+function renderPicker(){
+  const el=$('#pick-list');
+  if(!loaded()){el.innerHTML=emptyHtml('Loading…');return}
+  if(!S.products.length){el.innerHTML=emptyHtml('No products yet','Add products on the Stock tab first.',`<a class="btn primary" href="#stock">Go to Stock</a>`);$('#pick-count').textContent='';return}
+  const q=$('#pick-q').value.trim().toLowerCase();
+  let list=S.products.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  if(q)list=list.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(q));
+  $('#pick-count').textContent=S.products.length+' products';
+  el.innerHTML=list.length?list.map(p=>`<button type="button" class="prow" data-act="add-to-cart" data-id="${esc(p.id)}" ${p.stock<=0?'disabled':''}>
+    <span class="pn"><b>${esc(p.name)}</b><span class="sub mono">${money(p.stock)} ${esc(p.unit||'')} in stock</span></span>
+    <span class="mono">${fmt(p.price)}</span>${p.stock<=0?pill('bad','Out'):'<span class="plus" aria-hidden="true">+</span>'}</button>`).join(''):emptyHtml('No products match your search');
+}
+function updateCustomers(){
+  const names=[...new Set(S.invoices.map(i=>i.customer).filter(c=>c&&c!=='Walk-in customer'))].sort();
+  $('#cust-list').innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');
+}
+
+/* new bill: cart */
+function renderCartLines(){
+  const el=$('#cart-lines');
+  if(!S.cart.length){el.innerHTML=emptyHtml('No items yet','Pick a product to start the bill.');updateCartTotals();return}
+  el.innerHTML=`<div class="line head"><span>Item</span><span>Qty</span><span>Rate</span><span>Amount</span><span></span></div>`+
+    S.cart.map(c=>`<div class="line" data-pid="${esc(c.pid)}">
+      <div class="ln"><b>${esc(c.name)}</b><small class="stk"></small></div>
+      <input class="l-qty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty}" aria-label="Quantity of ${esc(c.name)}">
+      <input class="l-price" type="number" inputmode="decimal" min="0" step="any" value="${c.price}" aria-label="Rate of ${esc(c.name)}">
+      <span class="la mono"></span>
+      <button type="button" class="icon" data-act="rm-line" data-pid="${esc(c.pid)}" aria-label="Remove ${esc(c.name)}">×</button></div>`).join('');
+  updateCartTotals();
+}
+function billTotals(){
+  const sub=r2(S.cart.reduce((s,c)=>s+c.qty*c.price,0));
+  const disc=Math.min(Math.max(num($('#b-disc').value),0),sub);
+  return {sub,disc,total:r2(sub-disc)};
+}
+function updateCartTotals(){
+  const t=billTotals();
+  $$('#cart-lines .line[data-pid]').forEach(row=>{
+    const c=S.cart.find(x=>x.pid===row.dataset.pid);if(!c)return;
+    $('.la',row).textContent=fmtT(c.qty*c.price);
+    const p=S.products.find(x=>x.id===c.pid);
+    const stk=$('.stk',row);
+    if(p){const over=c.qty>p.stock+1e-9;row.classList.toggle('over',over);stk.textContent=over?'Only '+money(p.stock)+' '+(p.unit||'')+' in stock':money(p.stock)+' '+(p.unit||'')+' in stock'}
+    else{row.classList.add('over');stk.textContent='This product was removed from stock'}
+  });
+  if(!S.paidTouched)$('#b-paid').value=t.total?String(t.total):'';
+  const paid=Math.min(Math.max(num($('#b-paid').value),0),t.total);
+  $('#t-sub').textContent=fmtT(t.sub);
+  $('#t-total').textContent=fmtT(t.total);
+  $('#t-due').textContent=fmtT(r2(t.total-paid));
+  $('#save-bill').disabled=!S.cart.length||S.saving;
+}
+function addToCart(pid){
+  const p=S.products.find(x=>x.id===pid);if(!p)return;
+  const ex=S.cart.find(c=>c.pid===pid);
+  if(ex)ex.qty=r3(ex.qty+1);else S.cart.push({pid,name:p.name,unit:p.unit||'',price:p.price,cost:p.cost||0,qty:1});
+  renderCartLines();
+}
+function clearCart(){
+  S.cart=[];S.paidTouched=false;
+  ['#b-cust','#b-phone','#b-disc','#b-paid','#b-note'].forEach(s=>{$(s).value=''});
+  $('#bill-err').hidden=true;renderCartLines();
+}
+async function saveBill(){
+  if(S.saving)return;
+  const err=$('#bill-err');err.hidden=true;
+  const fail=m=>{err.textContent=m;err.hidden=false};
+  if(!S.cart.length)return fail('Add at least one item.');
+  const bad=S.cart.filter(c=>!(c.qty>0));
+  if(bad.length)return fail('Enter a quantity above zero for: '+bad.map(c=>c.name).join(', ')+'.');
+  const short=[];
+  for(const c of S.cart){const p=S.products.find(x=>x.id===c.pid);if(!p)return fail(c.name+' is no longer in your stock list. Remove it from the bill.');if(c.qty>p.stock+1e-9)short.push(p.name+' (only '+money(p.stock)+' '+(p.unit||'')+' left)')}
+  if(short.length)return fail('Not enough stock for: '+short.join(', ')+'. Lower the quantity or receive stock first.');
+  const t=billTotals();
+  const paid=Math.min(Math.max(num($('#b-paid').value),0),t.total);
+  S.saving=true;updateCartTotals();
+  try{
+    const inv=await api('POST','invoices',{customer:$('#b-cust').value.trim(),phone:$('#b-phone').value.trim(),
+      items:S.cart.map(c=>({pid:c.pid,qty:c.qty,price:c.price})),discount:t.disc,paid:r2(paid),note:$('#b-note').value.trim()});
+    clearCart();
+    S.saving=false;
+    await refresh(true);
+    updateCartTotals();
+    toast('Bill '+invNo(inv)+' saved. Stock updated.');
+    billModal(inv.id,inv);
+  }catch(e){
+    S.saving=false;updateCartTotals();
+    if(e.data&&e.data.short){await refresh(true);fail(e.message)}else wfail(e)
+  }
+}
+
+/* bills */
+function renderBills(){
+  const el=$('#bills-table');
+  if(!loaded()){el.innerHTML=emptyHtml('Loading…');return}
+  if(!S.invoices.length){el.innerHTML=emptyHtml('No bills yet','Bills you save appear here with their payment status.',`<a class="btn primary" href="#new-bill">Make a bill</a>`);return}
+  const q=$('#bills-q').value.trim().toLowerCase(),f=$('#bills-f').value;
+  let list=S.invoices.slice().sort((a,b)=>b.no-a.no);
+  if(q)list=list.filter(i=>(invNo(i)+' '+(i.customer||'')+' '+(i.phone||'')).toLowerCase().includes(q));
+  if(f==='due')list=list.filter(i=>!i.cancelled&&dueOf(i)>0.005);
+  if(f==='paid')list=list.filter(i=>!i.cancelled&&dueOf(i)<=0.005);
+  if(f==='cancelled')list=list.filter(i=>i.cancelled);
+  if(!list.length){el.innerHTML=emptyHtml('No bills match');return}
+  el.innerHTML=`<div class="tw"><table><thead><tr><th>Bill</th><th>Date</th><th>Customer</th><th class="r">Total</th><th class="r">Due</th><th>Status</th></tr></thead><tbody>`+
+    list.map(i=>{const [k,t]=status(i);const d=i.cancelled?0:dueOf(i);
+      return `<tr data-act="open-bill" data-id="${esc(i.id)}"><td><button type="button" class="linklike" data-act="open-bill" data-id="${esc(i.id)}">${esc(invNo(i))}</button></td><td>${fmtDay(i.date)}</td><td>${esc(i.customer||'')}${i.phone?`<div class="sub mono">${esc(i.phone)}</div>`:''}</td><td class="r mono">${fmt(i.total)}</td><td class="r mono">${d>0.005?fmt(d):'–'}</td><td>${pill(k,t)}</td></tr>`}).join('')+`</tbody></table></div>`;
+}
+
+/* stock */
+function renderStock(){
+  const el=$('#stock-table');
+  if(!loaded()){el.innerHTML=emptyHtml('Loading…');return}
+  const val=S.products.filter(p=>p.stock>0).reduce((s,p)=>s+p.stock*(p.cost||0),0);
+  $('#stock-sum').textContent=S.products.length?S.products.length+' products'+(isOwner()?' · stock value at cost '+fmtT(val):''):'';
+  $('#btn-clear-sample').hidden=!(isOwner()&&S.products.some(p=>p.sample));
+  if(!S.products.length){el.innerHTML=emptyHtml('No products yet','Add what you sell, with cost price, selling price and the quantity you have.',setupButtons());return}
+  const q=$('#stock-q').value.trim().toLowerCase(),f=$('#stock-f').value;
+  let list=S.products.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  if(q)list=list.filter(p=>(p.name+' '+(p.sku||'')).toLowerCase().includes(q));
+  if(f==='low')list=list.filter(p=>p.stock>0&&p.stock<=lowOf(p));
+  if(f==='out')list=list.filter(p=>p.stock<=0);
+  if(!list.length){el.innerHTML=emptyHtml('No products match');return}
+  el.innerHTML=`<div class="tw"><table><thead><tr><th>Product</th><th class="r">In stock</th>${isOwner()?'<th class="r">Cost</th>':''}<th class="r">Price</th><th></th></tr></thead><tbody>`+
+    list.map(p=>`<tr><td><b style="font-weight:500">${esc(p.name)}</b>${p.sku?`<div class="sub mono">${esc(p.sku)}</div>`:''}</td>
+      <td class="r"><span class="mono">${money(p.stock)}</span> <span class="sub">${esc(p.unit||'')}</span> ${p.stock<=0?pill('bad','Out'):p.stock<=lowOf(p)?pill('warn','Low'):''}</td>
+      ${isOwner()?`<td class="r mono">${fmt(p.cost||0)}</td>`:''}<td class="r mono">${fmt(p.price)}</td>
+      <td class="r"><button type="button" class="btn sm" data-act="receive" data-id="${esc(p.id)}">Receive</button> ${isOwner()?`<button type="button" class="btn sm" data-act="edit-product" data-id="${esc(p.id)}">Edit</button>`:''}</td></tr>`).join('')+`</tbody></table></div>`;
+}
+
+/* ---------- invoice paper ---------- */
+const INV_CSS=`
+.paper{--p-bg:#ffffff;--p-ink:#16201c;--p-mute:#5d6b65;--p-line:#d6ddd9;--p-acc:#0f6b5c;background:var(--p-bg);color:var(--p-ink);font:14px/1.5 'IBM Plex Sans','Noto Sans Bengali','Segoe UI',Arial,sans-serif;padding:28px;max-width:720px;margin:0 auto;box-sizing:border-box;min-width:520px}
+.paper *{box-sizing:border-box}
+.paper .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:14px;border-bottom:2px solid var(--p-ink)}
+.paper .logo{display:block;max-height:60px;max-width:160px;object-fit:contain;margin:0 0 8px}
+.paper .shop{font-size:20px;font-weight:600;margin:0}
+.paper .sub{color:var(--p-mute);margin:2px 0 0;font-size:13px}
+.paper .meta{text-align:right;font-size:13px}
+.paper .meta .no{font:500 16px 'IBM Plex Mono','Noto Sans Bengali',ui-monospace,monospace}
+.paper .to{display:flex;justify-content:space-between;gap:16px;padding:14px 0}
+.paper .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--p-mute)}
+.paper table{width:100%;border-collapse:collapse}
+.paper th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--p-mute);text-align:left;padding:8px 6px;border-bottom:1px solid var(--p-ink);font-weight:500}
+.paper td{padding:8px 6px;border-bottom:1px solid var(--p-line);vertical-align:top;color:var(--p-ink)}
+.paper .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.paper .sum{margin:14px 0 0 auto;width:280px}
+.paper .sum div{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}
+.paper .sum .tot{border-top:2px solid var(--p-ink);margin-top:4px;padding-top:8px;font-weight:600;font-size:16px}
+.paper .sum .due{color:var(--p-acc);font-weight:600}
+.paper .stamp{display:inline-block;border:2px solid;padding:1px 10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:12px;margin-top:8px}
+.paper .stamp.paid{color:#1b7a43}.paper .stamp.void{color:#b3261e}
+.paper .note{margin-top:14px;color:var(--p-mute);font-size:13px}
+.paper .foot{margin-top:22px;color:var(--p-mute);font-size:12px;text-align:center}
+`;
+function invoiceInner(i){
+  const c=S.cfg,k=status(i)[0];
+  const rows=i.items.map((it,n)=>`<tr><td>${n+1}</td><td>${esc(it.name)}</td><td class="r">${money(it.qty)} ${esc(it.unit||'')}</td><td class="r">${fmt(it.price)}</td><td class="r">${fmt(it.qty*it.price)}</td></tr>`).join('');
+  const d=dueOf(i);
+  return `<div class="paper">
+    <div class="ph"><div>${c.logo?`<img class="logo" src="${c.logo}" alt="">`:''}<p class="shop">${esc(c.shopName||'My Shop')}</p>${c.address?`<p class="sub">${esc(c.address)}</p>`:''}${c.phone?`<p class="sub">${esc(c.phone)}</p>`:''}</div>
+      <div class="meta"><div class="lbl">Invoice</div><div class="no">${esc(invNo(i))}</div><div>${fmtDate(i.date)}</div>${i.cancelled?'<div class="stamp void">Cancelled</div>':k==='ok'?'<div class="stamp paid">Paid</div>':''}</div></div>
+    <div class="to"><div><div class="lbl">Bill to</div><div>${esc(i.customer||'Walk-in customer')}</div>${i.phone?`<div class="sub">${esc(i.phone)}</div>`:''}</div></div>
+    <table><thead><tr><th>#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="sum"><div><span>Subtotal</span><span>${fmt(i.subtotal)}</span></div>${i.discount>0?`<div><span>Discount</span><span>− ${fmt(i.discount)}</span></div>`:''}
+      <div class="tot"><span>Total</span><span>${fmt(i.total)}</span></div><div><span>Paid</span><span>${fmt(i.paid)}</span></div>${!i.cancelled&&d>0.005?`<div class="due"><span>Balance due</span><span>${fmt(d)}</span></div>`:''}</div>
+    ${i.note?`<p class="note">Note: ${esc(i.note)}</p>`:''}
+    <p class="foot">Thank you for shopping with us.</p></div>`;
+}
+function invoiceFile(i){
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice ${esc(invNo(i))}</title><style>${INV_CSS}
+body{margin:0;background:#eef1ef;padding:24px;font-family:'Segoe UI',Arial,sans-serif}.paper{min-width:0}.tip{max-width:720px;margin:0 auto 12px;color:#5d6b65;font-size:13px}
+@media print{body{background:#fff;padding:0}.tip{display:none}}</style></head><body><p class="tip">To print or save as PDF, use your browser's Print command.</p>${invoiceInner(i)}</body></html>`;
+}
+
+/* ---------- modals ---------- */
+function closeModal(){
+  $('#modal-root').innerHTML='';
+  if(lastFocus&&document.contains(lastFocus))try{lastFocus.focus()}catch(e){}
+  lastFocus=null;
+}
+function openModal(html,wide){
+  if(!$('#modal-root').firstChild)lastFocus=document.activeElement;
+  $('#modal-root').innerHTML=`<div class="scrim" data-scrim><div class="modal${wide?' wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  const f=$('#modal-root input:not([type=hidden]),#modal-root select');
+  (f||$('#modal-root [data-act=close]')).focus();
+}
+const mhead=(t,extra)=>`<div class="modal-h"><h2>${t}${extra||''}</h2><button type="button" class="icon" data-act="close" aria-label="Close">×</button></div>`;
+
+function productModal(id){
+  const p=id?S.products.find(x=>x.id===id):null;if(id&&!p)return;
+  const v=k=>p&&p[k]!=null?esc(p[k]):'';
+  openModal(`<form id="pform" data-id="${esc(id||'')}" novalidate>${mhead(p?'Edit product':'Add product')}
+    <div class="modal-b">
+      <label class="f">Product name<input id="p-name" value="${v('name')}" autocomplete="off"></label>
+      <div class="grid2"><label class="f">Code (optional)<input id="p-sku" value="${v('sku')}" autocomplete="off"></label>
+        <label class="f">Unit<input id="p-unit" list="unit-list" value="${v('unit')||(p?'':'pcs')}" autocomplete="off"><datalist id="unit-list"><option>pcs</option><option>kg</option><option>g</option><option>litre</option><option>dozen</option><option>pack</option><option>box</option><option>bottle</option></datalist></label></div>
+      <div class="grid2"><label class="f">Cost price (<span class="cur">${cur()}</span>)<input id="p-cost" type="number" inputmode="decimal" min="0" step="any" value="${v('cost')}"></label>
+        <label class="f">Selling price (<span class="cur">${cur()}</span>)<input id="p-price" type="number" inputmode="decimal" min="0" step="any" value="${v('price')}"></label></div>
+      <div class="grid2"><label class="f">${p?'Stock on hand':'Opening stock'}<input id="p-stock" type="number" inputmode="decimal" step="any" value="${p?esc(p.stock):''}" placeholder="0"></label>
+        <label class="f">Warn when stock is at or below<input id="p-low" type="number" inputmode="decimal" min="0" step="any" value="${p?esc(lowOf(p)):'5'}"></label></div>
+      <p class="err" id="p-err" role="alert" hidden></p>
+    </div>
+    <div class="modal-f">${p?`<button type="button" class="btn danger" data-act="del-product" data-id="${esc(id)}">Delete product</button>`:''}<span class="sp"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save product</button></div></form>`);
+}
+function receiveModal(id){
+  const p=S.products.find(x=>x.id===id);if(!p)return;
+  openModal(`<form id="rform" data-id="${esc(id)}" novalidate>${mhead('Receive stock')}
+    <div class="modal-b"><div><b>${esc(p.name)}</b><div class="sub mono">Now ${money(p.stock)} ${esc(p.unit||'')} in stock</div></div>
+      <div class="grid2"><label class="f">Quantity received (${esc(p.unit||'units')})<input id="r-qty" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+        ${isOwner()?`<label class="f">New cost price (<span class="cur">${cur()}</span>, optional)<input id="r-cost" type="number" inputmode="decimal" min="0" step="any" placeholder="${esc(p.cost||'')}"></label>`:''}</div>
+      <p class="err" id="r-err" role="alert" hidden></p></div>
+    <div class="modal-f"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Add to stock</button></div></form>`);
+}
+function settingsModal(){
+  const c=S.cfg;pendingLogo=undefined;
+  openModal(`<form id="sform" novalidate>${mhead('Shop details')}
+    <div class="modal-b"><p class="sub">These appear at the top of every invoice.</p>
+      <div class="f"><span>Shop logo (optional)</span>
+        <div class="logorow"><div class="logoprev" id="s-logoprev"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="logo-pick">Choose image</button><button type="button" class="btn sm" data-act="logo-remove" id="s-logorm">Remove</button></div>
+          <input id="s-logofile" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+        <small class="sub" id="s-logomsg">Shown on invoices and in the app header. Large images are shrunk automatically.</small></div>
+      <label class="f">Shop name<input id="s-name" value="${esc(c.shopName)}" autocomplete="off"></label>
+      <label class="f">Address<input id="s-addr" value="${esc(c.address)}" autocomplete="off"></label>
+      <div class="grid2"><label class="f">Phone<input id="s-phone" type="tel" value="${esc(c.phone)}" autocomplete="off"></label>
+        <label class="f">Currency symbol<input id="s-cur" value="${esc(c.currency)}" maxlength="6" autocomplete="off"></label>
+        <label class="f">Bill number prefix<input id="s-prefix" value="${esc(c.prefix)}" maxlength="10" autocomplete="off"></label></div></div>
+    <div class="modal-f"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);
+  showLogoPrev();
+}
+let pendingLogo; /* undefined = unchanged, '' = removed, data URL = new */
+function showLogoPrev(){
+  const lg=pendingLogo===undefined?(S.cfg.logo||''):pendingLogo,box=$('#s-logoprev');if(!box)return;
+  box.innerHTML=lg?`<img alt="Logo preview" src="${lg}">`:'No logo';
+  $('#s-logorm').hidden=!lg;
+}
+function logoFromFile(file){
+  return new Promise((resolve,reject)=>{
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type)){reject(new Error('Choose a PNG, JPG or WebP image.'));return}
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('That image could not be read.'))};
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const w0=img.naturalWidth||1,h0=img.naturalHeight||1;
+      for(const max of [320,240,180,120]){
+        const k=Math.min(1,max/Math.max(w0,h0)),w=Math.max(1,Math.round(w0*k)),h=Math.max(1,Math.round(h0*k));
+        const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+        g.drawImage(img,0,0,w,h);
+        let out=c.toDataURL('image/png');
+        if(out.length>46000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,w,h);out=c.toDataURL('image/jpeg',.85)}
+        if(out.length<=46000){resolve(out);return}
+      }
+      reject(new Error('That image is too detailed. Try a simpler or smaller logo.'));
+    };
+    img.src=url;
+  });
+}
+document.addEventListener('change',async e=>{
+  if(!e.target.matches||!e.target.matches('#s-logofile'))return;
+  const f=e.target.files&&e.target.files[0],msg=$('#s-logomsg');if(!f)return;
+  try{pendingLogo=await logoFromFile(f);showLogoPrev();msg.textContent='Logo ready. Press Save to keep it.'}
+  catch(err){msg.textContent=err.message}
+  e.target.value='';
+});
+function billModal(id,fallback){
+  const i=S.invoices.find(x=>x.id===id)||fallback;if(!i)return;
+  const [k,t]=status(i),d=dueOf(i);
+  openModal(`${mhead(esc(invNo(i)),pill(k,t))}
+    <div class="modal-b"><div class="paper-wrap"><style>${INV_CSS}</style>${invoiceInner(i)}</div>
+      <form id="payform" class="payrow" data-id="${esc(i.id)}" hidden novalidate>
+        <label class="f">Amount received (<span class="cur">${cur()}</span>)<input id="pay-amt" type="number" inputmode="decimal" min="0" step="any" value="${d>0?d:''}"></label>
+        <button class="btn primary" type="submit">Save payment</button></form>
+      <p class="err" id="bill-modal-err" role="alert" hidden></p></div>
+    <div class="modal-f">
+      <button type="button" class="btn primary" data-act="dl-invoice" data-id="${esc(i.id)}" data-needs-dl>Download invoice</button>
+      ${!i.cancelled&&d>0.005?`<button type="button" class="btn" data-act="pay-toggle">Record payment</button>`:''}
+      ${!i.cancelled&&isOwner()?`<button type="button" class="btn danger" data-act="cancel-bill" data-id="${esc(i.id)}">Cancel bill</button>`:''}
+      <span class="sp"></span><button type="button" class="btn" data-act="close">Close</button></div>`,true);
+}
+
+/* ---------- actions ---------- */
+function csv(rows){return '﻿'+rows.map(r=>r.map(c=>{const s=String(c==null?'':c);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n')}
+async function dl(name,data){
+  try{
+    const blob=new Blob([data],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }catch(e){toast('Could not save the file.')}
+}
+async function submitProduct(form){
+  const g=s=>$(s,form).value.trim(),err=$('#p-err');
+  const fail=m=>{err.textContent=m;err.hidden=false};
+  const name=g('#p-name');if(!name)return fail('Enter a product name.');
+  const price=num(g('#p-price'));if(!(price>=0)||g('#p-price')==='')return fail('Enter the selling price.');
+  const body={name,sku:g('#p-sku'),unit:g('#p-unit')||'pcs',cost:Math.max(num(g('#p-cost')),0),price,stock:r3(num(g('#p-stock'))),low:Math.max(num(g('#p-low')),0)};
+  const id=form.dataset.id;
+  try{
+    if(id){const old=S.products.find(x=>x.id===id);await api('PUT','products/'+encodeURIComponent(id),{...old,...body,id:undefined})}
+    else await api('PUT','products/'+uid(),body);
+    await refresh(true);
+    closeModal();toast('Product saved.');
+  }catch(e){wfail(e)}
+}
+async function submitReceive(form){
+  const id=form.dataset.id,p=S.products.find(x=>x.id===id),err=$('#r-err');
+  const q=num($('#r-qty').value);
+  if(!p||!(q>0)){err.textContent='Enter the quantity you received.';err.hidden=false;return}
+  const costEl=$('#r-cost'),rbody={qty:q};
+  if(costEl&&costEl.value.trim()!==''&&num(costEl.value)>=0)rbody.cost=num(costEl.value);
+  try{await api('POST','products/'+encodeURIComponent(id)+'/receive',rbody);await refresh(true);closeModal();toast('Added '+money(q)+' '+(p.unit||'')+' to '+p.name+'.')}catch(e){wfail(e)}
+}
+async function submitSettings(){
+  try{
+    await saveCfgApi({shopName:$('#s-name').value.trim()||'My Shop',address:$('#s-addr').value.trim(),phone:$('#s-phone').value.trim(),
+      currency:$('#s-cur').value.trim()||'৳',prefix:$('#s-prefix').value.trim(),
+      ...(pendingLogo!==undefined?{logo:pendingLogo}:{})});
+    closeModal();toast('Shop details saved.');
+  }catch(e){wfail(e)}
+}
+async function submitPayment(form){
+  const id=form.dataset.id,i=S.invoices.find(x=>x.id===id),err=$('#bill-modal-err');
+  const amt=r2(num($('#pay-amt').value));
+  if(!i)return;
+  if(!(amt>0)){err.textContent='Enter the amount received.';err.hidden=false;return}
+  if(amt>dueOf(i)+0.005){err.textContent='That is more than the '+fmtT(dueOf(i))+' still due.';err.hidden=false;return}
+  try{
+    await api('POST','invoices/'+encodeURIComponent(id)+'/pay',{amount:amt});await refresh(true);
+    toast('Payment of '+fmtT(amt)+' recorded.');billModal(id);
+  }catch(e){wfail(e)}
+}
+async function cancelBill(id){
+  const i=S.invoices.find(x=>x.id===id);if(!i||i.cancelled)return;
+  try{
+    await api('POST','invoices/'+encodeURIComponent(id)+'/cancel');await refresh(true);
+    toast('Bill cancelled and stock returned.');billModal(id);
+  }catch(e){wfail(e)}
+}
+async function loadSample(){
+  try{
+    for(const s of SAMPLE)await api('PUT','products/'+uid(),{name:s[0],sku:s[1],unit:s[2],cost:s[3],price:s[4],stock:s[5],low:s[6],sample:true});
+    await refresh(true);toast('Sample products added. You can remove them from the Stock tab.');
+  }catch(e){wfail(e)}
+}
+async function clearSample(){
+  try{for(const p of S.products.filter(x=>x.sample))await api('DELETE','products/'+encodeURIComponent(p.id));await refresh(true);toast('Sample products removed.')}catch(e){wfail(e)}
+}
+
+/* ---------- events ---------- */
+let downOnScrim=false;
+document.addEventListener('mousedown',e=>{downOnScrim=!!(e.target.matches&&e.target.matches('[data-scrim]'))},true);
+document.addEventListener('touchstart',e=>{downOnScrim=!!(e.target.matches&&e.target.matches('[data-scrim]'))},{capture:true,passive:true});
+document.addEventListener('click',e=>{
+  if(e.target.matches('[data-scrim]')){if(downOnScrim)closeModal();downOnScrim=false;return}
+  const t=e.target.closest('[data-act]');if(!t)return;
+  const a=t.dataset.act,id=t.dataset.id;
+  switch(a){
+    case 'account':accountModal();break;
+    case 'logout':logout();break;
+    case 'older':S.olderLoaded=true;refresh(true).then(()=>toast('Older bills loaded.'));break;
+    case 'backup':api('GET','backup').then(b=>dl('shop-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(b,null,1))).catch(wfail);break;
+    case 'user-pw':{const f=document.getElementById('pwreset-'+t.dataset.user);if(f){f.hidden=!f.hidden;if(!f.hidden)$('input',f).focus()}break}
+    case 'user-toggle':toggleUser(t.dataset.user,!!t.dataset.disabled);break;
+    case 'close':closeModal();break;
+    case 'settings':settingsModal();break;
+    case 'logo-pick':$('#s-logofile').click();break;
+    case 'logo-remove':pendingLogo='';showLogoPrev();$('#s-logomsg').textContent='Logo will be removed when you press Save.';break;
+    case 'add-product':productModal();break;
+    case 'edit-product':productModal(id);break;
+    case 'receive':receiveModal(id);break;
+    case 'load-sample':loadSample();break;
+    case 'clear-sample':clearSample();break;
+    case 'add-to-cart':addToCart(id);break;
+    case 'rm-line':S.cart=S.cart.filter(c=>c.pid!==t.dataset.pid);renderCartLines();break;
+    case 'clear-cart':clearCart();break;
+    case 'paid-full':S.paidTouched=false;updateCartTotals();break;
+    case 'open-bill':billModal(id);break;
+    case 'pay-toggle':{const f=$('#payform');f.hidden=!f.hidden;if(!f.hidden)$('#pay-amt').focus();break}
+    case 'dl-invoice':{const i=S.invoices.find(x=>x.id===id);if(i)dl(invNo(i).replace(/[^A-Za-z0-9_-]/g,'-')+'.html',invoiceFile(i));break}
+    case 'cancel-bill':
+      if(t.dataset.armed){cancelBill(id)}
+      else{t.dataset.armed='1';t.classList.add('armed');t.textContent='Click again to cancel this bill';}
+      break;
+    case 'del-product':
+      if(t.dataset.armed){
+        api('DELETE','products/'+encodeURIComponent(id)).then(()=>refresh(true)).then(()=>{closeModal();toast('Product deleted.')}).catch(wfail);
+      }else{t.dataset.armed='1';t.classList.add('armed');t.textContent='Click again to delete'}
+      break;
+    case 'export-stock':
+      dl('stock.csv',csv([['Product','Code','Unit','In stock','Cost price','Selling price','Warn at'],...S.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>[p.name,p.sku||'',p.unit||'',p.stock,p.cost||0,p.price,lowOf(p)])]));break;
+    case 'export-bills':
+      dl('bills.csv',csv([['Bill','Date','Customer','Phone','Items','Subtotal','Discount','Total','Paid','Due','Status'],...S.invoices.slice().sort((a,b)=>a.no-b.no).map(i=>[invNo(i),fmtDate(i.date),i.customer||'',i.phone||'',i.items.map(x=>x.name+' x '+x.qty).join('; '),i.subtotal,i.discount,i.total,i.paid,i.cancelled?0:dueOf(i),status(i)[1]])]));break;
+  }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target;
+  if(f.id==='loginform')doLogin();
+  else if(f.id==='setupform')doSetup();
+  else if(f.id==='pwform')doChangePw();
+  else if(f.id==='userform')doAddUser();
+  else if(f.dataset.form==='pwreset')doResetPw(f);
+  else if(f.id==='billform')saveBill();
+  else if(f.id==='pform')submitProduct(f);
+  else if(f.id==='rform')submitReceive(f);
+  else if(f.id==='sform')submitSettings();
+  else if(f.id==='payform')submitPayment(f);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal-root').firstChild)closeModal()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.closest('tr[data-act]')&&e.target.tagName==='TR')e.target.click();
+});
+$('#cart-lines').addEventListener('input',e=>{
+  const row=e.target.closest('.line[data-pid]');if(!row)return;
+  const c=S.cart.find(x=>x.pid===row.dataset.pid);if(!c)return;
+  if(e.target.classList.contains('l-qty'))c.qty=Math.max(num(e.target.value),0);
+  if(e.target.classList.contains('l-price'))c.price=Math.max(num(e.target.value),0);
+  updateCartTotals();
+});
+$('#b-disc').addEventListener('input',updateCartTotals);
+$('#b-paid').addEventListener('input',()=>{S.paidTouched=true;updateCartTotals()});
+$('#b-cust').addEventListener('change',()=>{
+  const n=$('#b-cust').value.trim();if(!n||$('#b-phone').value)return;
+  const m=S.invoices.slice().sort((a,b)=>b.no-a.no).find(i=>i.customer===n&&i.phone);
+  if(m)$('#b-phone').value=m.phone;
+});
+$('#pick-q').addEventListener('input',renderPicker);
+$('#bills-q').addEventListener('input',renderBills);$('#bills-f').addEventListener('change',renderBills);
+$('#stock-q').addEventListener('input',renderStock);$('#stock-f').addEventListener('change',renderStock);
+
+/* ---------- routing ---------- */
+const VIEWS=['overview','new-bill','bills','stock'];
+function route(){
+  const h=(location.hash||'').slice(1),v=VIEWS.includes(h)?h:'overview';
+  VIEWS.forEach(n=>{$('#v-'+n).hidden=n!==v});
+  $$('.tabs a').forEach(a=>{if(a.dataset.tab===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- start ---------- */
+route();renderCartLines();onData();
+setTimeout(()=>{if(!loaded()){S.slow=true;renderBanner()}},10000);
+boot();
+})();
+</script>
+</body>
+</html>
+</body>
+</html>
