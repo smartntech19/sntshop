@@ -1,0 +1,10 @@
+{
+  "name": "shop-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stock and billing for a shop, with login. Runs on Netlify Functions and Netlify Blobs.",
+  "dependencies": {
+    "@netlify/blobs": "^10.7.8"
+  }
+}
